@@ -9,18 +9,23 @@ on:
     - cron: "0 5 * * *" # daily 05:00 UTC - follow upstream maillab/cloud-mail
   workflow_dispatch:
 
+concurrency:
+  group: sync-cloud-mail
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     if: ${{ github.event.repository.fork }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Take upstream tree, push, and trigger deploy when worker/vue changes
+      - name: Sync upstream tree cleanly, push, and trigger deploy when worker/vue changes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -29,13 +34,13 @@ jobs:
           git config user.email "4444023+cloud-mail-sync-bot@users.noreply.github.com"
           git remote add upstream https://github.com/maillab/cloud-mail.git
           git fetch upstream main
-          git checkout upstream/main -- .
-          git checkout HEAD -- mail-worker/wrangler.toml .github/workflows/deploy-cloudflare.yml .github/workflows/sync-upstream.yml
-          git add -A
+          git read-tree --reset -u upstream/main
+          git rm -rfq --ignore-unmatch .github/workflows
+          git checkout HEAD -- mail-worker/wrangler.toml .github/workflows
           if git diff --cached --quiet; then
             echo "No upstream changes to sync"
           else
-            git commit -m "sync: upstream maillab/cloud-mail $(date -u +%Y-%m-%d)"
+            git commit -m "sync: upstream maillab/cloud-mail $(date -u +%F)"
             git push origin main
             if ! git diff --quiet "$BEFORE" HEAD -- mail-worker/ mail-vue/; then
               gh workflow run deploy-cloudflare.yml --repo "${{ github.repository }}" --ref main
