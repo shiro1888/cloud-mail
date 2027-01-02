@@ -1,10 +1,11 @@
-# prod-mail-core production config for Workers Builds / manual deploy (2026-11-15)
-# Derived from maillab/cloud-mail wrangler-action.toml template.
+# prod-mail-core production config for Cloudflare Workers deploy
+# Derived from maillab/cloud-mail wrangler-action.toml template (updated 2027-01-02 for TS + MailHub DO).
 # keep_vars = true preserves ALL existing dashboard vars/secrets
 # (admin, jwt_secret, domain, ai_model, analysis_cache, project_link) - nothing sensitive lives here.
 name = "prod-mail-core"
-main = "src/index.js"
-compatibility_date = "2025-06-04"
+main = "src/index.ts"
+compatibility_date = "2026-12-07"
+compatibility_flags = ["nodejs_als"]
 keep_vars = true
 
 [observability]
@@ -40,9 +41,15 @@ binding = "ai"
 binding = "assets"
 directory = "./dist"
 not_found_handling = "single-page-application"
-run_worker_first = true
+run_worker_first = [ "/api/*", "/oss/*", "/static/*", "/attachments/*", "/proxy", "/realtime" ]
 
 [triggers]
 crons = ["0 * * * *"]
 
-# acceptance test 2026-11-15T05:03
+[[durable_objects.bindings]]
+name = "ws"
+class_name = "MailHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MailHub"]
